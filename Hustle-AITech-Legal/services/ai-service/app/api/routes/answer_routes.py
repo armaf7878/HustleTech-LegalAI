@@ -1,0 +1,19 @@
+from fastapi import APIRouter
+
+from app.schemas.answer import AnswerDraftRequest, AnswerDraftResponse
+from app.services.answer_draft_service import AnswerDraftService
+
+router = APIRouter(prefix="/api/answer", tags=["Answer"])
+
+answer_draft_service = AnswerDraftService()
+
+
+@router.post("/draft", response_model=AnswerDraftResponse)
+def create_draft_answer(payload: AnswerDraftRequest):
+    return answer_draft_service.create_draft_answer(
+        question=payload.question,
+        top_k=payload.top_k,
+        final_k=payload.final_k,
+        topic_title=payload.topic_title,
+        doc_type=payload.doc_type,
+    )

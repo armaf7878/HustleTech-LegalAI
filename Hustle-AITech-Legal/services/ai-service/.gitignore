@@ -1,0 +1,9 @@
+.env
+data
+data/embedded_data_total
+data/embeddings_bge_m3(1)
+data/processed
+qdrant_storage
+results.json
+submission.zip
+.venv
