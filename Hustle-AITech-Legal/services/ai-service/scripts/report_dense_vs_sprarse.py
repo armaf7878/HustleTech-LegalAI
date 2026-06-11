@@ -55,10 +55,10 @@ hybrid_req = RetrievalEvalRequest(
     bm25_top_k=20,
     min_final_k=1,
     max_final_k=5,
-    relative_threshold=0.92,
+    relative_threshold=0.95,
     absolute_min_score=0.0,
-    dense_weight=0.9,
-    bm25_weight=0.1,
+    dense_weight=0.95,
+    bm25_weight=0.05,
     rrf_k=60,
     use_dynamic_rule=False,
 )

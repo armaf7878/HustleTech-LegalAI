@@ -66,14 +66,47 @@ class RetrievalService:
             )
 
         grouped_results = self._group_by_relevant_article(raw_results)
+        # 0.46 SCORE
+        # selected_results = self._dynamic_cutoff(
+        #     results=grouped_results,
+        #     min_k=config["min_final_k"],
+        #     max_k=config["max_final_k"],
+        #     relative_threshold=config["relative_threshold"],
+        #     absolute_min_score=config["absolute_min_score"],
+        # )
 
-        selected_results = self._dynamic_cutoff(
-            results=grouped_results,
-            min_k=config["min_final_k"],
-            max_k=config["max_final_k"],
-            relative_threshold=config["relative_threshold"],
-            absolute_min_score=config["absolute_min_score"],
-        )
+        if search_mode == "hybrid":
+            dense_guard_results = [
+                item for item in grouped_results
+                if item.get("dense_rank") is not None
+            ]
+
+            dense_guard_results.sort(
+                key=lambda x: x.get("dense_rank") or 999999
+            )
+
+            dense_selected = self._dynamic_cutoff_by_dense_score(
+                results=dense_guard_results,
+                min_k=config["min_final_k"],
+                max_k=config["max_final_k"],
+                relative_threshold=0.95,
+                absolute_min_score=0.45,
+            )
+
+            selected_results = self._dense_guarded_hybrid_select(
+                dense_selected=dense_selected,
+                hybrid_results=grouped_results,
+                min_k=config["min_final_k"],
+                max_k=config["max_final_k"],
+            )
+        else:
+            selected_results = self._dynamic_cutoff(
+                results=grouped_results,
+                min_k=config["min_final_k"],
+                max_k=config["max_final_k"],
+                relative_threshold=config["relative_threshold"],
+                absolute_min_score=config["absolute_min_score"],
+            )
 
         final_articles: List[RetrievedArticle] = []
 
@@ -346,3 +379,101 @@ class RetrievalService:
             selected = results[:min_k]
 
         return selected
+    
+    def _dynamic_cutoff_by_dense_score(
+        self,
+        results: List[Dict[str, Any]],
+        min_k: int = 1,
+        max_k: int = 5,
+        relative_threshold: float = 0.95,
+        absolute_min_score: float = 0.45,
+    ) -> List[Dict[str, Any]]:
+        if not results:
+            return []
+
+        results = sorted(
+            results,
+            key=lambda x: float(x.get("dense_score") or 0.0),
+            reverse=True,
+        )
+
+        top_score = float(results[0].get("dense_score") or 0.0)
+        threshold = max(top_score * relative_threshold, absolute_min_score)
+
+        selected = []
+
+        for item in results:
+            if len(selected) >= max_k:
+                break
+
+            dense_score = float(item.get("dense_score") or 0.0)
+
+            if dense_score >= threshold:
+                selected.append(item)
+
+        if len(selected) < min_k:
+            selected = results[:min_k]
+
+        return selected[:max_k]
+    
+    def _get_result_key(self, item: Dict[str, Any]) -> str:
+        payload = item.get("payload") or {}
+
+        return (
+            payload.get("relevant_article")
+            or payload.get("article_id")
+            or str(item.get("id"))
+        )
+
+
+    def _dense_guarded_hybrid_select(
+        self,
+        dense_selected: List[Dict[str, Any]],
+        hybrid_results: List[Dict[str, Any]],
+        min_k: int = 1,
+        max_k: int = 5,
+    ) -> List[Dict[str, Any]]:
+        if not dense_selected:
+            return self._hybrid_safe_cutoff(
+                results=hybrid_results,
+                min_k=min_k,
+                max_k=max_k,
+            )
+
+        hybrid_by_key = {
+            self._get_result_key(item): item
+            for item in hybrid_results
+        }
+
+        guarded = []
+
+        for dense_item in dense_selected:
+            key = self._get_result_key(dense_item)
+            hybrid_item = hybrid_by_key.get(key)
+
+            if hybrid_item:
+                # Giữ payload/sources/debug info từ hybrid,
+                # nhưng KHÔNG cho hybrid loại bỏ item dense đã chọn.
+                merged = dict(hybrid_item)
+
+                # Score chính vẫn ưu tiên dense_score để tránh RRF làm lệch quá mạnh.
+                dense_score = float(hybrid_item.get("dense_score") or dense_item.get("dense_score") or 0.0)
+
+                # Boost nhẹ nếu item cũng xuất hiện trong FTS.
+                bm25_rank = hybrid_item.get("bm25_rank")
+                boost = 0.0
+
+                if bm25_rank is not None:
+                    boost = 0.0001 * (1.0 / max(int(bm25_rank), 1))
+
+                merged["score"] = dense_score + boost
+                guarded.append(merged)
+            else:
+                guarded.append(dense_item)
+
+        guarded.sort(
+            key=lambda x: float(x.get("score") or 0.0),
+            reverse=True,
+        )
+
+        return guarded[:max_k]
