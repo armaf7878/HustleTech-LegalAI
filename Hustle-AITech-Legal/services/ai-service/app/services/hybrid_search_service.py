@@ -2,12 +2,12 @@ from typing import Any, Dict, List, Optional
 
 from app.services.qdrant_service import QdrantService
 from app.services.bm25_service import BM25Service
-
+from app.services.sqlite_fts_service import SQLiteFTSService
 
 class HybridSearchService:
     def __init__(self):
         self.qdrant_service = QdrantService()
-        self.bm25_service = BM25Service()
+        self.bm25_service = SQLiteFTSService()
 
     def search(
         self,

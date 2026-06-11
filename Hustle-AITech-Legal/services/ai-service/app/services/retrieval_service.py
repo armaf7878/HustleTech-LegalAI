@@ -4,6 +4,7 @@ from app.schemas.retrieval import RetrieveRequest, RetrieveResponse, RetrievedAr
 from app.services.embedding_service import EmbeddingService
 from app.services.qdrant_service import QdrantService
 from app.services.bm25_service import BM25Service
+from app.services.sqlite_fts_service import SQLiteFTSService
 from app.services.hybrid_search_service import HybridSearchService
 
 # Nếu bạn đã tạo dynamic rule service trước đó thì giữ import này.
@@ -17,7 +18,7 @@ class RetrievalService:
     def __init__(self):
         self.embedding_service = EmbeddingService()
         self.qdrant_service = QdrantService()
-        self.bm25_service = BM25Service()
+        self.bm25_service = SQLiteFTSService()
         self.hybrid_search_service = HybridSearchService()
 
         self.config_service = RetrievalConfigService() if RetrievalConfigService else None

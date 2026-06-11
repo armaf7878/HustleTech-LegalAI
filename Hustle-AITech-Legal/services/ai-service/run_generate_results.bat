@@ -12,7 +12,7 @@ python make_results_from_api.py ^
   --bm25-top-k 20 ^
   --min-final-k 1 ^
   --max-final-k 5 ^
-  --relative-threshold 0.9 ^
+  --relative-threshold 0.95 ^
   --absolute-min-score 0.0 ^
   --dense-weight 0.7 ^
   --bm25-weight 0.3 ^
@@ -21,4 +21,4 @@ python make_results_from_api.py ^
 python validate_submission.py --results results.json --questions R2AIStage1DATA.json --zip submission.zip
 
 pause
- 
+  

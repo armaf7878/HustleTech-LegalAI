@@ -13,7 +13,7 @@ class Settings:
     HF_DATASET_SPLIT: str = os.getenv("HF_DATASET_SPLIT", "train")
 
     QDRANT_URL: str = os.getenv("QDRANT_URL", "http://localhost:6333")
-    QDRANT_COLLECTION: str = os.getenv("QDRANT_COLLECTION", "legal_articles")
+    QDRANT_COLLECTION: str = os.getenv("QDRANT_COLLECTION", "Dataset_Hybrid_Clean_Dedup")
 
     EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "BAAI/bge-m3")
     EMBEDDING_BATCH_SIZE: int = int(os.getenv("EMBEDDING_BATCH_SIZE", "16"))
@@ -29,6 +29,8 @@ class Settings:
     HYBRID_DENSE_WEIGHT: float = 0.6
     HYBRID_BM25_WEIGHT: float = 0.4
     HYBRID_RRF_K: int = 60
+
+    LEGAL_ARTICLES_FTS_DB: str = "data/Dataset_Hybrid_Clean_Dedup/index/legal_articles_fts.db"
 
     class Config:
         env_file = ".env"

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from app.core.config import settings
 from app.api.routes.health_routes import router as health_router
-from app.api.routes.dataset_routes import router as dataset_router
+# from app.api.routes.dataset_routes import router as dataset_router
 from app.api.routes.processed_routes import router as processed_router
 from app.api.routes.search_routes import router as search_router
 from app.api.routes.retrieval_routes import router as retrieval_router
@@ -14,7 +14,7 @@ app = FastAPI(
 )
 
 app.include_router(health_router)
-app.include_router(dataset_router)
+# app.include_router(dataset_router)
 app.include_router(processed_router)
 app.include_router(search_router)
 app.include_router(retrieval_router)
