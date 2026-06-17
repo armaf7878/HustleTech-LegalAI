@@ -1,6 +1,8 @@
-from app.services.retrieval_service import RetrievalService
-from app.services.citation_validator import CitationValidator
+from app.core.config import settings
 from app.schemas.answer import EvidenceArticle
+from app.schemas.retrieval import RetrieveRequest
+from app.services.citation_validator import CitationValidator
+from app.services.retrieval_service import RetrievalService
 
 
 class AnswerDraftService:
@@ -11,34 +13,35 @@ class AnswerDraftService:
     def create_draft_answer(
         self,
         question: str,
-        top_k: int = 30,
-        final_k: int = 5,
+        top_k: int = settings.RETRIEVAL_TOP_K,
+        final_k: int = settings.RETRIEVAL_MAX_FINAL_K,
         topic_title: str | None = None,
         doc_type: str | None = None,
     ) -> dict:
         retrieval_result = self.retrieval_service.retrieve(
-            question=question,
-            top_k=top_k,
-            final_k=final_k,
-            topic_title=topic_title,
-            doc_type=doc_type,
+            RetrieveRequest(
+                question=question,
+                search_mode=settings.RETRIEVAL_SEARCH_MODE,
+                top_k=top_k,
+                min_final_k=settings.RETRIEVAL_MIN_FINAL_K,
+                max_final_k=final_k,
+                relative_threshold=settings.RETRIEVAL_RELATIVE_THRESHOLD,
+                absolute_min_score=settings.RETRIEVAL_ABSOLUTE_MIN_SCORE,
+                rerank_top_n=settings.RERANK_TOP_N,
+                rerank_weight=settings.RERANK_WEIGHT,
+                topic_title=topic_title,
+                doc_type=doc_type,
+            )
         )
+        articles = retrieval_result.results
 
-        articles = retrieval_result["articles"]
-
-        relevant_docs = self._unique_non_empty([
-            article.relevant_doc for article in articles
-        ])
-
-        relevant_articles = self._unique_non_empty([
-            article.relevant_article for article in articles
-        ])
-
-        answer = self._build_template_answer(
-            question=question,
-            articles=articles,
+        relevant_docs = self._unique_non_empty(
+            [article.relevant_doc for article in articles]
         )
-
+        relevant_articles = self._unique_non_empty(
+            [article.relevant_article for article in articles]
+        )
+        answer = self._build_template_answer(articles)
         citation_result = self.citation_validator.validate(
             answer=answer,
             expected_articles=relevant_articles,
@@ -60,6 +63,7 @@ class AnswerDraftService:
             for article in articles
         ]
 
+        retrieval_metadata = retrieval_result.model_dump(exclude={"results"})
         return {
             "question": question,
             "answer": answer,
@@ -67,64 +71,36 @@ class AnswerDraftService:
             "relevant_articles": relevant_articles,
             "citations": citation_result,
             "evidence": evidence,
-            "retrieval": retrieval_result["retrieval"],
+            "retrieval": retrieval_metadata,
         }
 
-    def _build_template_answer(self, question: str, articles: list) -> str:
+    def _build_template_answer(self, articles: list) -> str:
         if not articles:
             return (
-                "Hiện chưa tìm thấy căn cứ pháp luật phù hợp để trả lời câu hỏi này. "
-                "Cần bổ sung dữ liệu hoặc kiểm tra lại truy vấn."
+                "Chưa xác định được căn cứ pháp luật đủ rõ từ hệ thống truy xuất. "
+                "Cần rà soát thêm văn bản liên quan trước khi áp dụng."
             )
 
-        main_article = articles[0]
+        citations = []
+        headings = []
+        for article in articles[:5]:
+            if article.source_article_no and article.law_name:
+                citations.append(f"{article.source_article_no} {article.law_name}")
+            elif article.source_article_no:
+                citations.append(article.source_article_no)
+            if article.heading:
+                headings.append(article.heading.strip())
 
-        intro = (
-            f"Căn cứ {main_article.source_article_no} {main_article.law_name}, "
-            f"có thể trả lời sơ bộ như sau:"
-        )
-
-        body_parts = []
-
-        for article in articles:
-            if not article.source_article_no or not article.law_name:
-                continue
-
-            content = (article.content_text or "").strip()
-
-            if len(content) > 600:
-                content = content[:600].rsplit(" ", 1)[0] + "..."
-
-            heading = f" về {article.heading}" if article.heading else ""
-
-            body_parts.append(
-                f"- Theo {article.source_article_no} {article.law_name}{heading}: {content}"
-            )
-
-        if not body_parts:
-            return intro
-
-        conclusion = (
-            "Lưu ý: Đây là câu trả lời nháp được tạo tự động từ các điều luật truy hồi, "
-            "chưa thay thế ý kiến tư vấn pháp lý chuyên môn."
-        )
-
-        return "\n\n".join([
-            intro,
-            "\n".join(body_parts),
-            conclusion,
-        ])
+        answer = "Các căn cứ pháp luật liên quan gồm: " + "; ".join(citations) + "."
+        if headings:
+            answer += " Các căn cứ này điều chỉnh: " + "; ".join(headings[:5]) + "."
+        return " ".join(answer.split())
 
     def _unique_non_empty(self, items: list[str | None]) -> list[str]:
-        result = []
+        output = []
         seen = set()
-
         for item in items:
-            if not item:
-                continue
-
-            if item not in seen:
+            if item and item not in seen:
                 seen.add(item)
-                result.append(item)
-
-        return result
+                output.append(item)
+        return output

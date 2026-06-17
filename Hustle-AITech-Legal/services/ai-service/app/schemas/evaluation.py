@@ -1,5 +1,8 @@
 from typing import List, Optional
+
 from pydantic import BaseModel, Field
+
+from app.core.config import settings
 
 
 class RetrievalEvalRequest(BaseModel):
@@ -7,18 +10,29 @@ class RetrievalEvalRequest(BaseModel):
         default="data/evaluation/retrieval_dev_current_8000_hard.json"
     )
 
-    search_mode: str = Field(default="dense")
+    search_mode: str = Field(default=settings.RETRIEVAL_SEARCH_MODE)
 
-    top_k: int = Field(default=50, ge=1, le=200)
-    min_final_k: int = Field(default=1, ge=1, le=20)
-    max_final_k: int = Field(default=5, ge=1, le=20)
+    top_k: int = Field(default=settings.RETRIEVAL_TOP_K, ge=1, le=300)
+    min_final_k: int = Field(default=settings.RETRIEVAL_MIN_FINAL_K, ge=1, le=20)
+    max_final_k: int = Field(default=settings.RETRIEVAL_MAX_FINAL_K, ge=1, le=20)
 
-    relative_threshold: float = Field(default=0.95, ge=0.0, le=1.0)
-    absolute_min_score: float = Field(default=0.45, ge=0.0, le=1.0)
+    relative_threshold: float = Field(
+        default=settings.RETRIEVAL_RELATIVE_THRESHOLD,
+        ge=0.0,
+        le=1.0,
+    )
+    absolute_min_score: float = Field(
+        default=settings.RETRIEVAL_ABSOLUTE_MIN_SCORE,
+        ge=0.0,
+        le=1.0,
+    )
 
     dense_weight: float = Field(default=0.6, ge=0.0, le=1.0)
     bm25_weight: float = Field(default=0.4, ge=0.0, le=1.0)
     rrf_k: int = Field(default=60, ge=1, le=200)
+    rerank_top_n: int = Field(default=settings.RERANK_TOP_N, ge=0, le=100)
+    rerank_weight: float = Field(default=settings.RERANK_WEIGHT, ge=0.0, le=1.0)
+    reranker_model: Optional[str] = None
 
     use_dynamic_rule: bool = Field(default=False)
 
@@ -38,6 +52,9 @@ class RetrievalEvalSummary(BaseModel):
     dense_weight: Optional[float] = None
     bm25_weight: Optional[float] = None
     rrf_k: Optional[int] = None
+    rerank_top_n: Optional[int] = None
+    rerank_weight: Optional[float] = None
+    reranker_model: Optional[str] = None
 
     use_dynamic_rule: bool = False
 
@@ -61,6 +78,7 @@ class PredictedArticleEval(BaseModel):
     sources: Optional[List[str]] = None
     dense_rank: Optional[int] = None
     bm25_rank: Optional[int] = None
+    rerank_score: Optional[float] = None
 
 
 class RetrievalEvalCaseResult(BaseModel):
@@ -69,7 +87,7 @@ class RetrievalEvalCaseResult(BaseModel):
 
     gold_articles: List[str]
     predicted_articles: List[str]
-    predicted_details: List[PredictedArticleEval] = []
+    predicted_details: List[PredictedArticleEval] = Field(default_factory=list)
 
     returned_k: int
     config_profile: Optional[str] = None

@@ -1,0 +1,20 @@
+{
+  "base_model": "Qwen/Qwen3-Embedding-0.6B",
+  "adapter_dir": "/kaggle/working/qwen3_embedding_legal_06b_v2/final_adapter",
+  "train_state": {
+    "global_step": 158,
+    "epoch": 2,
+    "micro_step_in_epoch": 0,
+    "best_eval_acc": 0.0,
+    "base_model": "Qwen/Qwen3-Embedding-0.6B",
+    "max_length": 512,
+    "batch_size_per_gpu": 2,
+    "grad_accum_steps": 8,
+    "num_processes": 2,
+    "learning_rate": 0.0001,
+    "temperature": 0.03
+  },
+  "query_instruction": "Given a Vietnamese legal question from an SME user, retrieve the most relevant Vietnamese legal article or legal passage that answers the question.",
+  "max_length": 512,
+  "note": "Use base model + this LoRA adapter for embedding. Query must use instruction; documents should not."
+}

@@ -10,4 +10,9 @@ evaluator = RetrievalEvaluator()
 
 @router.post("/retrieval", response_model=RetrievalEvalResponse)
 def evaluate_retrieval(request: RetrievalEvalRequest):
-    return evaluator.evaluate(request)
+    try:
+        return evaluator.evaluate(request)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

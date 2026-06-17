@@ -1,12 +1,15 @@
 
 from typing import Any
+
 from pydantic import BaseModel, Field
+
+from app.core.config import settings
 
 
 class AnswerDraftRequest(BaseModel):
     question: str = Field(..., min_length=2)
-    top_k: int = Field(default=30, ge=1, le=100)
-    final_k: int = Field(default=5, ge=1, le=20)
+    top_k: int = Field(default=settings.RETRIEVAL_TOP_K, ge=1, le=300)
+    final_k: int = Field(default=settings.RETRIEVAL_MAX_FINAL_K, ge=1, le=20)
 
     topic_title: str | None = None
     doc_type: str | None = None

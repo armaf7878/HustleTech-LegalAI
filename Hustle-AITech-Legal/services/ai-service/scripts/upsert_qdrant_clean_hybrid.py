@@ -21,14 +21,15 @@ from tqdm import tqdm
 QDRANT_URL = "http://localhost:6333"
 
 # Collection mới, không ảnh hưởng collection cũ legal_articles
-COLLECTION_NAME = "Dataset_Hybrid_Clean_Dedup"
+# COLLECTION_NAME = "Dataset_Hybrid_Clean_Dedup"
+COLLECTION_NAME = "Dataset_Hybrid_Embbeding_Model_Trained_V1"
 
 VECTOR_SIZE = 1024
 UPSERT_BATCH_SIZE = 128
 RECREATE_COLLECTION = True
 
 # Chỉ dùng 1 folder embedding tổng đã merge
-EMBEDDINGS_DIR = Path("../data/Dataset_Hybrid_Clean_Dedup")
+EMBEDDINGS_DIR = Path("../data/Dataset_Hybrid_Clean_Dedup/embedding_dataset_hybrid_after_trained_model")
 
 
 print("QDRANT_URL:", QDRANT_URL)

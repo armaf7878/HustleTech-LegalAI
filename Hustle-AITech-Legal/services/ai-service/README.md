@@ -1,83 +1,163 @@
-# R2AI Stage 1 Submission Tools
+# R2AI Legal AI Service
 
-## Files
+`app/` now uses the retrieval pipeline that produced the best verified
+`app-codex` submission. The official score associated with this pipeline is:
 
-- `make_results_from_api.py`: calls your local `/api/retrieve` and creates `results.json` + `submission.zip`.
-- `validate_submission.py`: validates output format and zip structure.
-- `run_generate_results.bat`: Windows one-click command using your chosen retrieval config.
+- `ARTICLES_F2MACRO`: `0.4744`
+- `ARTICLES_PRECISION`: `0.3843`
+- `ARTICLES_RECALL`: `0.5540`
+- `DOCS_F2MACRO`: `0.5014`
 
-## Required local setup
+The merge preserves the existing API routes. It does not modify the official
+dataset or the Qdrant collection.
 
-Run these commands inside:
+## Active Pipeline
 
-```txt
-C:\R2AI\Hustle-AITech-Legal\services\ai-service
+1. Encode the question with `BAAI/bge-m3`.
+2. Retrieve the top `80` points from Qdrant collection
+   `Dataset_Hybrid_Clean_Dedup`.
+3. Deduplicate candidates by `relevant_article`.
+4. Rerank the dense top `10` with the fine-tuned cross-encoder at
+   `app-codex/models/mmarco_zalo_hardneg_reranker_v1`.
+5. Blend scores with:
+   `dense_score + 0.035 * (normalized_rerank_score - 0.5)`.
+6. Select at most `5` articles using relative threshold `0.95` and absolute
+   threshold `0.45`.
+7. Build a short citation-clean answer. Raw article content is returned as
+   evidence by `/api/answer/draft`, but is not copied into submission answers.
+
+The old in-memory BM25, SQLite FTS, hybrid fusion, and dynamic heuristic
+services were removed from the active application. Legacy request values
+`hybrid`, `bm25`, `fts`, and `sparse` are still accepted by `/api/retrieve`, but
+are redirected to `dense_rerank` so old clients do not fail. Their BM25-related
+request fields remain in the schema only for backward compatibility.
+
+## Routes
+
+- `GET /api/health`
+- `GET /api/search/count`
+- `GET /api/search/semantic`
+- `POST /api/retrieve`
+- `POST /api/answer/draft`
+- `POST /api/evaluation/retrieval`
+- `GET /api/processed/report`
+- `GET /api/processed/sample`
+
+## Run
+
+From this directory:
+
+```bat
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
 ```
 
-Make sure:
+Open `http://127.0.0.1:8001/docs` for the API schema.
 
-```txt
-1. Qdrant is running.
-2. FastAPI AI service is running at http://127.0.0.1:8001.
-3. R2AIStage1DATA.json is copied into this folder.
-4. make_results_from_api.py and validate_submission.py are copied into this folder.
+The first retrieval request loads both BGE-M3 and the cross-encoder, so it is
+slower than later requests.
+
+## Official Retrieval Request
+
+```json
+{
+  "question": "Câu hỏi pháp luật cần truy xuất",
+  "search_mode": "dense_rerank",
+  "top_k": 80,
+  "min_final_k": 1,
+  "max_final_k": 5,
+  "relative_threshold": 0.95,
+  "absolute_min_score": 0.45,
+  "rerank_top_n": 10,
+  "rerank_weight": 0.035
+}
 ```
 
-Install requests if missing:
+Use `search_mode=dense` only when intentionally reproducing a dense-only
+baseline.
 
-```bash
-pip install requests
+## Generate 2000 Results
+
+Start Qdrant and the API, then run:
+
+```bat
+run_generate_results.bat
 ```
 
-## Start FastAPI
+The command:
 
-```bash
-uvicorn app.main:app --reload --port 8001
-```
+- reads `R2AIStage1DATA.json`;
+- calls `/api/retrieve` with the official-best profile;
+- saves after every completed question;
+- resumes from its profile-specific result file after interruption;
+- creates a flat submission zip;
+- validates both the result schema and zip structure.
 
-## Generate results
+The batch file writes `results_app_finetuned_v1.json` and
+`submission_app_finetuned_v1.zip`, avoiding accidental resume from an older
+hybrid `results.json`.
 
-```bash
-python make_results_from_api.py ^
+Equivalent command:
+
+```bat
+.venv\Scripts\python.exe make_results_from_api.py ^
   --input R2AIStage1DATA.json ^
   --api-base http://127.0.0.1:8001 ^
-  --output results.json ^
-  --zip submission.zip ^
-  --top-k 50 ^
-  --min-final-k 1 ^
+  --output results_app_finetuned_v1.json ^
+  --zip submission_app_finetuned_v1.zip ^
+  --search-mode dense_rerank ^
+  --top-k 80 ^
   --max-final-k 5 ^
   --relative-threshold 0.95 ^
   --absolute-min-score 0.45 ^
-  --timeout 120 ^
+  --rerank-top-n 10 ^
+  --rerank-weight 0.035 ^
+  --timeout 180 ^
   --resume
 ```
 
-## Validate
+Test a small subset first:
 
-```bash
-python validate_submission.py --results results.json --questions R2AIStage1DATA.json --zip submission.zip
+```bat
+.venv\Scripts\python.exe make_results_from_api.py --limit 5
 ```
 
-## Test with only 5 questions first
+Validate an existing output:
 
-```bash
-python make_results_from_api.py --input R2AIStage1DATA.json --limit 5 --resume
+```bat
+.venv\Scripts\python.exe validate_submission.py ^
+  --results results_app_finetuned_v1.json ^
+  --questions R2AIStage1DATA.json ^
+  --zip submission_app_finetuned_v1.zip
 ```
 
-Then inspect `results.json`.
+The submission zip must contain only `results.json` at its root.
 
-## Final output
+## Merge Verification
 
-Submit:
+- Qdrant health: `277758` points available.
+- One-query parity test: `app` and `app-codex` returned the same article, dense
+  score, rerank score, and final score.
+- HTTP smoke test: health, count, semantic search, retrieval, legacy-mode
+  redirect, answer draft, and evaluation error handling passed.
+- End-to-end test: two questions generated a valid JSON file and flat zip.
+- Full internal dev regression check: `26` questions, macro F2 `0.4531`,
+  precision `0.3404`, recall `0.5513`, and MRR `0.4872`.
 
-```txt
-submission.zip
+The internal score is not a prediction of the contest hidden score. The
+verified official `0.4744` remains the stronger reference for this exact
+retrieval profile.
+
+## Evaluation
+
+The local evaluation set is useful for regression detection but does not
+predict the hidden contest score reliably:
+
+```bat
+curl -X POST http://127.0.0.1:8001/api/evaluation/retrieval ^
+  -H "Content-Type: application/json" ^
+  -d "{\"dev_file\":\"data/evaluation/retrieval_dev_full_sme_hard.json\"}"
 ```
 
-The zip must contain exactly:
-
-```txt
-results.json
-```
-
-at the root, not inside a folder.
+Do not edit `data/Dataset_Hybrid_Clean_Dedup` or overwrite its Qdrant
+collection while testing a new corpus. Use a separate directory and collection
+for future dataset experiments.

@@ -7,3 +7,5 @@ qdrant_storage
 results.json
 submission.zip
 .venv
+app-codex
+checkpoints

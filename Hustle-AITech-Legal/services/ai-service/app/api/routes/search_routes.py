@@ -24,7 +24,7 @@ def semantic_search(
     topic_title: str | None = None,
     doc_type: str | None = None,
 ):
-    query_vector = embedding_service.embed_texts([q])[0]
+    query_vector = embedding_service.embed_query(q)
 
     results = qdrant_service.search(
         query_vector=query_vector,

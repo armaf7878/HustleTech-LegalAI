@@ -21,6 +21,8 @@ class RetrievalEvaluator:
         dev_items = self._load_dev_file(request.dev_file)
 
         case_results: List[RetrievalEvalCaseResult] = []
+        effective_search_mode = request.search_mode
+        effective_reranker_model = request.reranker_model
 
         for item in dev_items:
             retrieve_request = RetrieveRequest(
@@ -38,11 +40,16 @@ class RetrievalEvaluator:
                 dense_weight=request.dense_weight,
                 bm25_weight=request.bm25_weight,
                 rrf_k=request.rrf_k,
+                rerank_top_n=request.rerank_top_n,
+                rerank_weight=request.rerank_weight,
+                reranker_model=request.reranker_model,
 
                 use_dynamic_rule=request.use_dynamic_rule,
             )
 
             retrieve_response = self.retrieval_service.retrieve(retrieve_request)
+            effective_search_mode = retrieve_response.search_mode
+            effective_reranker_model = retrieve_response.reranker_model
 
             predicted_articles = [
                 r.relevant_article
@@ -61,6 +68,7 @@ class RetrievalEvaluator:
                     sources=r.sources,
                     dense_rank=r.dense_rank,
                     bm25_rank=r.bm25_rank,
+                    rerank_score=r.rerank_score,
                 )
                 for r in retrieve_response.results
             ]
@@ -140,7 +148,7 @@ class RetrievalEvaluator:
         summary = RetrievalEvalSummary(
             total=total,
 
-            search_mode=request.search_mode,
+            search_mode=effective_search_mode,
 
             top_k=request.top_k,
             min_final_k=request.min_final_k,
@@ -152,6 +160,9 @@ class RetrievalEvaluator:
             dense_weight=request.dense_weight,
             bm25_weight=request.bm25_weight,
             rrf_k=request.rrf_k,
+            rerank_top_n=request.rerank_top_n,
+            rerank_weight=request.rerank_weight,
+            reranker_model=effective_reranker_model,
 
             use_dynamic_rule=request.use_dynamic_rule,
 

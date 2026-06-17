@@ -13,7 +13,10 @@ from app.core.config import settings
 
 class QdrantService:
     def __init__(self):
-        self.client = QdrantClient(url=settings.QDRANT_URL)
+        self.client = QdrantClient(
+            url=settings.QDRANT_URL,
+            timeout=settings.QDRANT_TIMEOUT,
+        )
         self.collection_name = settings.QDRANT_COLLECTION
 
     def recreate_collection(self, vector_size: int):
